@@ -1,13 +1,14 @@
 import { head, pick, PRICES, readPrices, SOURCES } from './feeds.mjs';
 import { CARE, guruPrompt, inCrisis, inVoice, MAX_Q, newsAnswer, plainGuru, wantsNews, readGuru, readSimple, simplePrompt } from './guru.mjs';
 import { judgePrompt, MAX_CV, readJudge, readWriting, writePrompt } from './career.mjs';
+import { questionPrompt, readQuestions, readReport, readSetup, readTalk, reportPrompt } from './interview.mjs';
 import { KINDS, MAX_TEXT, readWork, workPrompt } from './work.mjs';
 import { answerText } from './text.mjs';
 import { push } from './notify.mjs';
-import { ago, dareOfDay, feedXml, homeNews, latestPage, mix, rising, sinceText, tipOfDay, toolOfDay } from './view.mjs';
+import { ago, feedXml, homeNews, latestPage, mix, sinceText } from './view.mjs';
 
 const BIG = '@cf/openai/gpt-oss-120b', SMALL = '@cf/google/gemma-4-26b-a4b-it';
-const PER_PERSON = 30, CAREER_PER_PERSON = 5, BIG_PER_DAY = 40, ALL_PER_DAY = 200, SIMPLE_PER_DAY = 40;
+const PER_PERSON = 30, CAREER_PER_PERSON = 5, TALKS_PER_PERSON = 8, BIG_PER_DAY = 40, ALL_PER_DAY = 200, SIMPLE_PER_DAY = 40;
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const count = (env, day, who) => env.DB.prepare('INSERT INTO counts (day, who, n) VALUES (?, ?, 1) ON CONFLICT (day, who) DO UPDATE SET n = n + 1 RETURNING n').bind(day, who).first('n');
 const today = now => new Date(now).toISOString().slice(0, 10);
@@ -21,20 +22,31 @@ async function answer(env, total, messages, read, temperature, max_tokens) {
   }
   return null;
 }
+/** A scrambled code for one visitor and one day. It cannot be turned back into an address. */
+async function person(request, env, day) { const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${env.SALT || ''}|${request.headers.get('cf-connecting-ip') || ''}`)); return 'w' + [...new Uint8Array(bytes)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join(''); }
+/** Two calls for one interview: the questions, and the report at the end. */
+async function interview(request, env, raw) {
+  const s = readSetup(raw), talk = raw?.step === 'report' ? readTalk(raw) : null; if (!s) return json({ error: 'Which job? Write its name, for example “sales manager”.' }, 400); if (raw.step === 'report' && !talk) return json({ error: 'Answer at least one question, and I will tell you what I think.' }, 400);
+  const day = today(Date.now()), who = 'i' + (await person(request, env, day)).slice(1); if (await count(env, day, who) > TALKS_PER_PERSON) return json({ error: 'We practised enough for today. Sleep well, and come back tomorrow.' }, 429);
+  const total = await count(env, day, 'all'); if (total > ALL_PER_DAY) return json({ error: 'So many people practised today that my voice is gone. Please come back tomorrow.' }, 429);
+  const r = talk ? await answer(env, total, reportPrompt(s, talk), t => readReport(t, s, talk), 0, 5000) : await answer(env, total, questionPrompt(s), readQuestions, .7, 2500);
+  if (!r || r.not) await env.DB.prepare('UPDATE counts SET n = n - 1 WHERE day = ? AND who = ?').bind(day, who).run();
+  return !r ? json({ error: 'I lost my notes. Please press the button once more.' }, 503) : r.not ? json({ error: 'I do not know this job. Write the name of an office job, for example “accountant”.' }, 400) : json(r);
+}
 async function api(request, env, name) {
   if (request.method !== 'POST') return json({ error: 'Please use the page itself.' }, 405);
   let host = ''; try { host = new URL(request.headers.get('origin')).host; } catch { /* no origin */ }
   if (host !== new URL(request.url).host) return json({ error: 'Please use the page itself.' }, 403);
   const body = await request.text(); if (body.length > MAX_CV * 5) return json({ error: 'That is too long for my old eyes.' }, 413);
   let raw; try { raw = JSON.parse(body); } catch { return json({ error: 'That could not be read.' }, 400); }
+  if (name === 'interview') return interview(request, env, raw);
   const text = typeof raw?.text === 'string' ? raw.text.replace(/\r/g, '').trim() : '', guru = name === 'ask', career = name === 'career', max = guru ? MAX_Q : career ? MAX_CV : MAX_TEXT;
   if (text.length < (guru ? 4 : career ? 200 : 10) || (!guru && !career && !KINDS.includes(raw.kind))) return json({ error: 'Please write a little more.' }, 400);
   if (text.length > max) return json({ error: `Please use at most ${max} characters.` }, 413);
   if (guru && inCrisis(text)) return json(CARE);
   if (guru && wantsNews(text)) return json(newsAnswer(mix(await items(env, `kind = 'news' AND simple <> '' AND at > ${Date.now() - 12 * 864e5}`, 'score DESC, at DESC', 40), 2, 6)));
 
-  const now = Date.now(), day = today(now), bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${day}|${env.SALT || ''}|${request.headers.get('cf-connecting-ip') || ''}`));
-  const who = 'w' + [...new Uint8Array(bytes)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('');
+  const day = today(Date.now()), who = await person(request, env, day);
   const mine = await count(env, day, who), total = mine > PER_PERSON ? Infinity : await count(env, day, 'all');
   if (mine > PER_PERSON || total > ALL_PER_DAY) return guru ? json(plainGuru(text)) : json({ error: 'So many questions today that my voice is gone. Please come back tomorrow.' }, 429);
   if (career) {
@@ -81,14 +93,14 @@ async function prices(env, now) {
   } catch (e) { return { source: PRICES.id, found: 0, note: String(e.message).slice(0, 120) }; }
 }
 const items = (env, where, order, n) => env.DB.prepare(`SELECT * FROM items WHERE ${where} ORDER BY ${order} LIMIT ${n}`).all().then(r => r.results);
-const HOME = [["kind = 'news' AND score >= 4", 'at DESC', 40], ["kind = 'talk'", 'at DESC', 6], ["kind = 'model'", 'score DESC', 6], ["kind = 'project'", 'score DESC', 6]];
+const HOME = [["kind = 'news' AND score >= 4", 'at DESC', 40], ["kind = 'talk'", 'at DESC', 6]];
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
     if (/(^|\.)aibabag\.com$/.test(url.hostname) && (url.hostname !== 'aibabag.com' || url.protocol === 'http:')) { url.hostname = 'aibabag.com'; url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     if (p === '/google801e48021e7a582a.html') return new Response('google-site-verification: google801e48021e7a582a.html', { headers: { 'content-type': 'text/html' } }); // proof for Google Search Console; keep it
-    if (['/api/ask', '/api/work', '/api/career'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (['/api/ask', '/api/work', '/api/career', '/api/interview'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
     if (p === '/api/prices' && request.method === 'GET') { const r = await env.DB.prepare('SELECT at, data FROM prices').first().catch(() => null); return new Response(JSON.stringify(r ? { when: ago(r.at, Date.now()), models: JSON.parse(r.data) } : { models: [] }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }); }
     if (p.startsWith('/api/')) return json({ error: 'Nothing here.' }, 404);
     const now = Date.now();
@@ -99,10 +111,10 @@ export default {
     const put = (id, f) => [id, { element(e) { e.setInnerContent(f, { html: true }); } }], w = new HTMLRewriter(); let parts = [];
     try {
       const last = await env.DB.prepare('SELECT MAX(at) AS t FROM runs WHERE ok = 1').first('t');
-      if (p === '/') { const [n, t, m, g] = await Promise.all(HOME.map(q => items(env, ...q))); parts = [put('#fresh', homeNews(n, t, now)), put('#rising', rising(m, g)), put('#tip', tipOfDay(now)), put('#toolday', toolOfDay(now)), put('#dare', dareOfDay(now))]; }
+      if (p === '/') { const [n, t] = await Promise.all(HOME.map(q => items(env, ...q))); parts = [put('#fresh', homeNews(n, t, now))]; }
       else { const [n, t, m, g, r] = await Promise.all([items(env, "kind = 'news'", 'at DESC', 60), items(env, "kind = 'talk'", 'at DESC', 15), items(env, "kind = 'model'", 'score DESC', 12), items(env, "kind = 'project'", 'score DESC', 12), items(env, "kind = 'paper'", 'at DESC', 8)]); parts = [put('#list', latestPage(n, t, m, g, r, now))]; }
       if (last) parts.push(put('#updated', sinceText(last, now)));
-    } catch (e) { console.log('no news', e.message); if (p === '/') parts = [put('#tip', tipOfDay(now)), put('#toolday', toolOfDay(now)), put('#dare', dareOfDay(now))]; }
+    } catch (e) { console.log('no news', e.message); }
     for (const [sel, h] of parts) w.on(sel, h);
     const out = w.transform(page), h = new Headers(out.headers); h.set('cache-control', 'public, max-age=120'); h.delete('etag');
     return new Response(out.body, { status: 200, headers: h });

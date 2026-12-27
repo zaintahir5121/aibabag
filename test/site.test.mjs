@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { JOBS, match, PRICE, TOOLS } from '../src/tools.mjs';
 import { plain, pick, rss, SOURCES } from '../worker/feeds.mjs';
 import { guruPrompt, inCrisis, inVoice, plainGuru, readGuru, readSimple, wantsNews } from '../worker/guru.mjs';
-import { ago, esc, feedXml, homeNews, latestPage, mix, toolOfDay } from '../worker/view.mjs';
+import { ago, esc, feedXml, homeNews, latestPage, mix } from '../worker/view.mjs';
 const NOW = Date.parse('2026-12-27T12:00:00Z');
 const item = (o = {}) => ({ kind: 'news', source: 'A', title: 'A new thing', url: 'https://x.com/a', at: NOW - 36e5, about: '', simple: '', score: 1, maker: '', extra: '', ...o });
 
@@ -38,7 +38,7 @@ test('nothing from outside can become HTML', () => {
   const evil = item({ title: '<script>1</script>', url: 'javascript:alert(1)', simple: '<img src=x onerror=1>', source: '"><b>', about: '<i>', maker: '<u>', extra: '<s>' });
   for (const h of [homeNews([evil], [], NOW), latestPage([evil], [evil], [evil], [evil], [evil], NOW)]) assert.doesNotMatch(h, /<script|<img|<b>"|<i>|<u>|<s>|javascript:/); assert.doesNotMatch(feedXml([evil]), /<script|<img/); assert.equal(esc(`'"`), '&#39;&quot;');
 });
-test('one company cannot fill the page', () => { assert.equal(mix([1, 2, 3, 4].map(() => item()), 2, 9).length, 2); assert.equal(ago(NOW - 864e5, NOW), 'yesterday'); assert.match(homeNews([], [], NOW), /newspaper/); assert.equal(new Set([...Array(75)].map((_, i) => toolOfDay(NOW + i * 864e5))).size, 75); });
+test('one company cannot fill the page', () => { assert.equal(mix([1, 2, 3, 4].map(() => item()), 2, 9).length, 2); assert.equal(ago(NOW - 864e5, NOW), 'yesterday'); assert.match(homeNews([], [], NOW), /newspaper/); });
 test('simple sentences stay simple', () => { assert.equal(readSimple('{"simple":"See https://x.com","everyone":9}').score, 0); assert.equal(readSimple('no').simple, ''); assert.deepEqual(readSimple('{"simple":"A new tool.","everyone":99}'), { simple: 'A new tool.', score: 10 }); assert.ok(guruPrompt('</question>x')[1].content.split('</question>').length === 2); });
 test('all pages: links work, one h1, own title', () => {
   const P = 'public', files = fs.readdirSync(P, { recursive: true }).map(String).filter(f => f.endsWith('.html')), titles = new Set(), descs = new Set();
