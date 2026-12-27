@@ -1,14 +1,15 @@
 name = "aibabag"
 main = "worker/index.mjs"
 compatibility_date = "2026-12-01"
-workers_dev = false
+workers_dev = true # test address; aibabag.com is connected in the Cloudflare dashboard
+preview_urls = false
 
 [assets]
 directory = "public"
 binding = "ASSETS"
 html_handling = "force-trailing-slash"
 not_found_handling = "404-page"
-run_worker_first = ["/", "/latest/", "/api/*", "/feed.xml"]
+run_worker_first = ["/*", "!/*.css", "!/*.js", "!/*.mjs", "!/*.svg", "!/*.png"]
 
 [triggers]
 crons = ["*/10 * * * *"]
@@ -19,4 +20,4 @@ binding = "AI"
 [[d1_databases]]
 binding = "DB"
 database_name = "aibabag"
-database_id = "00000000-0000-0000-0000-000000000000" # created when the site is published
+database_id = "a040c88b-016f-4182-a40c-d2890d223269"

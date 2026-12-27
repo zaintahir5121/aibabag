@@ -1,10 +1,10 @@
-import { head, pick, SOURCES } from './feeds.mjs';
+import { head, pick, PRICES, readPrices, SOURCES } from './feeds.mjs';
 import { CARE, guruPrompt, inCrisis, inVoice, MAX_Q, newsAnswer, plainGuru, wantsNews, readGuru, readSimple, simplePrompt } from './guru.mjs';
 import { judgePrompt, MAX_CV, readJudge, readWriting, writePrompt } from './career.mjs';
 import { KINDS, MAX_TEXT, readWork, workPrompt } from './work.mjs';
 import { answerText } from './text.mjs';
 import { push } from './notify.mjs';
-import { dareOfDay, feedXml, homeNews, latestPage, mix, rising, sinceText, tipOfDay, toolOfDay } from './view.mjs';
+import { ago, dareOfDay, feedXml, homeNews, latestPage, mix, rising, sinceText, tipOfDay, toolOfDay } from './view.mjs';
 
 const BIG = '@cf/openai/gpt-oss-120b', SMALL = '@cf/google/gemma-4-26b-a4b-it';
 const PER_PERSON = 30, CAREER_PER_PERSON = 5, BIG_PER_DAY = 40, ALL_PER_DAY = 200, SIMPLE_PER_DAY = 40;
@@ -49,7 +49,7 @@ async function api(request, env, name) {
   return json(await answer(env, total, guruPrompt(text, news.results.map(n => `${n.title} (${n.source})`)), t => inVoice(readGuru(t, text))) || plainGuru(text));
 }
 
-/** One source for each run, so that every run is small. With 12 sources and a run every 10 minutes, each is read every 2 hours. */
+/** One source for each run, so that every run is small. With 12 sources, the price list and a run every 10 minutes, each is read about every 2 hours. */
 export async function collect(env, now, s) {
   let note = '', found = [];
   try {
@@ -73,13 +73,23 @@ async function explain(env, now) {
     await env.DB.prepare("UPDATE items SET simple = ?1, score = CASE WHEN kind = 'news' THEN ?2 ELSE score END WHERE url = ?3").bind(r.simple, r.score, i.url).run();
   }
 }
+async function prices(env, now) {
+  try {
+    const r = await fetch(PRICES.url, { headers: { 'user-agent': 'aibabag.com price reader' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const list = readPrices(await r.text()); if (list.length < 5) throw new Error('too few models'); // keep the old list
+    await env.DB.prepare('INSERT INTO prices (id, at, data) VALUES (1, ?1, ?2) ON CONFLICT (id) DO UPDATE SET at = ?1, data = ?2').bind(now, JSON.stringify(list)).run(); return { source: PRICES.id, found: list.length };
+  } catch (e) { return { source: PRICES.id, found: 0, note: String(e.message).slice(0, 120) }; }
+}
 const items = (env, where, order, n) => env.DB.prepare(`SELECT * FROM items WHERE ${where} ORDER BY ${order} LIMIT ${n}`).all().then(r => r.results);
 const HOME = [["kind = 'news' AND score >= 4", 'at DESC', 40], ["kind = 'talk'", 'at DESC', 6], ["kind = 'model'", 'score DESC', 6], ["kind = 'project'", 'score DESC', 6]];
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
+    if (/(^|\.)aibabag\.com$/.test(url.hostname) && (url.hostname !== 'aibabag.com' || url.protocol === 'http:')) { url.hostname = 'aibabag.com'; url.protocol = 'https:'; return Response.redirect(url.href, 301); }
+    if (p === '/google801e48021e7a582a.html') return new Response('google-site-verification: google801e48021e7a582a.html', { headers: { 'content-type': 'text/html' } }); // proof for Google Search Console; keep it
     if (['/api/ask', '/api/work', '/api/career'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (p === '/api/prices' && request.method === 'GET') { const r = await env.DB.prepare('SELECT at, data FROM prices').first().catch(() => null); return new Response(JSON.stringify(r ? { when: ago(r.at, Date.now()), models: JSON.parse(r.data) } : { models: [] }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }); }
     if (p.startsWith('/api/')) return json({ error: 'Nothing here.' }, 404);
     const now = Date.now();
     if (p === '/feed.xml') return new Response(feedXml(await items(env, "kind IN ('news','talk')", 'at DESC', 40)), { headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
@@ -98,7 +108,7 @@ export default {
     return new Response(out.body, { status: 200, headers: h });
   },
   async scheduled(event, env, ctx) {
-    const now = event.scheduledTime || Date.now(), s = SOURCES[Math.floor(now / 6e5) % SOURCES.length];
-    console.log(JSON.stringify(await collect(env, now, s))); await explain(env, now);
+    const now = event.scheduledTime || Date.now(), s = [...SOURCES, null][Math.floor(now / 6e5) % (SOURCES.length + 1)];
+    console.log(JSON.stringify(s ? await collect(env, now, s) : await prices(env, now))); await explain(env, now);
   },
 };

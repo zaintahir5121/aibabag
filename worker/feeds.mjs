@@ -40,6 +40,13 @@ export const SOURCES = [
   { id: 'cloudflare', name: 'Cloudflare', url: 'https://blog.cloudflare.com/tag/ai/rss/', read: rss, days: 21, max: 3 },
   { id: 'aws', name: 'AWS', url: 'https://aws.amazon.com/blogs/machine-learning/feed/', read: rss, days: 14, max: 3 },
 ];
+/* Live prices of models that can write code: the newest one or two of each maker, in US dollars for a million tokens. */
+export const PRICES = { id: 'prices', name: 'OpenRouter prices', url: 'https://openrouter.ai/api/v1/models?category=programming' };
+const MAKERS = ['anthropic', 'openai', 'google', 'deepseek', 'qwen', 'mistralai', 'x-ai', 'moonshotai', 'z-ai', 'minimax', 'meta-models'];
+export function readPrices(text) {
+  const all = JSON.parse(text).data.filter(m => /^[\w-]+\/[\w.-]+$/.test(m.id) && !/legal|banana|omni|image|audio|preview|free/i.test(m.id) && (m.supported_parameters || []).includes('tools') && +m.pricing?.prompt > 0 && +m.pricing?.completion > 0).sort((a, b) => b.created - a.created), n = {}, r = v => +(v * 1e6).toFixed(4);
+  return all.filter(m => { const k = m.id.split('/')[0]; return MAKERS.includes(k) && (n[k] = (n[k] || 0) + 1) <= 2; }).map(m => ({ id: m.id, name: plain(m.name, 60).replace(/^[^:]{2,20}: /, ''), in: r(m.pricing.prompt), out: r(m.pricing.completion), cache: r(m.pricing.input_cache_read || 0) }));
+}
 export const pick = (s, text, now) => { const seen = new Set(); return s.read(text, now).filter(i => good(i) && now - i.at < s.days * DAY && !seen.has(i.url) && seen.add(i.url)).slice(0, s.max); };
 
 /** Reads only the beginning of a feed. New things are always at the top, and some feeds are a megabyte long. */

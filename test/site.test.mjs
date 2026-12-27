@@ -50,3 +50,7 @@ test('the worker answers', async () => {
   assert.equal((await post('{"text":"hello there"}', 'https://evil.com')).status, 403); assert.equal((await post('no json')).status, 400); assert.equal((await post('{"text":"hi"}')).status, 400); assert.equal((await post(JSON.stringify({ text: 'a'.repeat(1300) }))).status, 413);
   assert.equal((await (await post('{"text":"I want to die"}')).json()).care, true); assert.equal((await w.fetch(new Request('https://aibabag.com/api/x'), {})).status, 404); assert.equal((await w.fetch(new Request('https://aibabag.com/api/ask'), {})).status, 405);
 });
+test('www and http go to the safe main address', async () => {
+  const w = (await import('../worker/index.mjs')).default, go = async u => (await w.fetch(new Request(u), {})).headers.get('location');
+  assert.equal(await go('https://www.aibabag.com/bill/?a=1'), 'https://aibabag.com/bill/?a=1'); assert.equal(await go('http://aibabag.com/career/'), 'https://aibabag.com/career/');
+});

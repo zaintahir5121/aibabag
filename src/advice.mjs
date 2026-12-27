@@ -22,6 +22,13 @@ export const GUIDES = [
     ['Ask again, from the other side', 'Open a new chat and say: “Here is an answer. What could be wrong with it?” A fresh chat is a better critic than the one that wrote it.'],
     ['Do one small calculation yourself', 'If there is a table, check one row by hand. If one row is wrong, check all of them.'],
     ['Some questions need a person', 'For your health, your rights and your money, use AI to prepare good questions. Then ask a doctor, a lawyer or an adviser.']] },
+  { path: 'code-with-ai', title: 'Everybody writes code with AI. How do you do it well?', line: 'The AI types fast. You are still the one who signs.', body: [
+    ['Small jobs, clear end', 'Ask for one change at a time and say how you will know that it works. “Add a date filter to this list, and a test for an empty result” is better than “improve this page”.'],
+    ['Save before each big change', 'Commit your work in Git first. When the AI takes a wrong turn, you go back in one second. You do not have to argue with it.'],
+    ['Read it like the work of a new colleague', 'Look first at logins, payments, deletes and anything that touches customer data. If you cannot explain a line, do not ship it. Ask what it does.'],
+    ['Let tests be the judge', 'Ask for the test first, and see it fail. Then ask for the code. Check that the AI did not change the test to make it pass.'],
+    ['Keep the secrets out', 'No passwords and keys in the code or in the chat. Check that a new package really exists and is well known before you install it. AI sometimes invents names.'],
+    ['Put a limit on the bill', 'If you pay for use, set a monthly limit in the account on the first day. An agent that runs in a circle all night is an expensive pet. Our page <a href="/bill/">Your AI bill</a> shows if a subscription is cheaper for you.']] },
   { path: 'stop-paying-for-ai', title: 'Stop paying for five AI tools', line: 'The tool that you do not open is the most expensive one.', body: [
     ['Make the list tonight', 'Open your card statement. Write down each AI tool, its price, and the last day you used it. Many people find one that they forgot.'],
     ['Look for doubles', 'The big assistants now write, search, read files and make images. A special tool must be much better at its one job to earn its place.'],
