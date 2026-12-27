@@ -1,0 +1,1 @@
+{"name":"aibabag","private":true,"type":"module","scripts":{"build":"node src/build.mjs","test":"node --test"}}
