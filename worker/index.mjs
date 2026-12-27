@@ -2,6 +2,7 @@ import { head, pick, PRICES, readPrices, SOURCES } from './feeds.mjs';
 import { CARE, guruPrompt, inCrisis, inVoice, MAX_Q, newsAnswer, plainGuru, wantsNews, readGuru, readSimple, simplePrompt } from './guru.mjs';
 import { judgePrompt, MAX_CV, readJudge, readWriting, writePrompt } from './career.mjs';
 import { questionPrompt, readQuestions, readReport, readSetup, readTalk, reportPrompt } from './interview.mjs';
+import { account, dayOf, endRound, keep, land, login, me, startRound, tally, world } from './play.mjs';
 import { KINDS, MAX_TEXT, readWork, workPrompt } from './work.mjs';
 import { answerText } from './text.mjs';
 import { push } from './notify.mjs';
@@ -31,7 +32,15 @@ async function interview(request, env, raw) {
   const total = await count(env, day, 'all'); if (total > ALL_PER_DAY) return json({ error: 'So many people practised today that my voice is gone. Please come back tomorrow.' }, 429);
   const r = talk ? await answer(env, total, reportPrompt(s, talk), t => readReport(t, s, talk), 0, 5000) : await answer(env, total, questionPrompt(s), readQuestions, .7, 2500);
   if (!r || r.not) await env.DB.prepare('UPDATE counts SET n = n - 1 WHERE day = ? AND who = ?').bind(day, who).run();
+  else if (talk) { const p = await me(request, env); if (p) await keep(env, p, 'interview', r.score, Date.now()).run(); } else await tally(env, Date.now(), land(request), 'interview').run();
   return !r ? json({ error: 'I lost my notes. Please press the button once more.' }, 503) : r.not ? json({ error: 'I do not know this job. Write the name of an office job, for example “accountant”.' }, 400) : json(r);
+}
+/** The game room. A visitor counts once a day for the globe; the code for that is scrambled and deleted after three days. */
+async function games(request, env, raw, name) {
+  const now = Date.now(), day = today(now), who = (await person(request, env, day)).slice(1);
+  if (name === 'hello') { const p = await me(request, env); if (await count(env, day, 'v' + who) === 1) await tally(env, now, land(request), 'visit').run(); return json({ me: p && { name: p.name, country: p.country, team: p.team, streak: p.streak }, client: env.GOOGLE_CLIENT_ID || '', country: land(request) }); }
+  if (await count(env, day, 'g' + who) > 600) return json({ error: 'Enough for today. Your eyes are red.' }, 429);
+  return name === 'login' ? login(request, env, raw, json) : name === 'account' ? account(request, env, raw, json) : name === 'round' ? startRound(env, raw, json) : endRound(request, env, raw, json);
 }
 async function api(request, env, name) {
   if (request.method !== 'POST') return json({ error: 'Please use the page itself.' }, 405);
@@ -39,6 +48,8 @@ async function api(request, env, name) {
   if (host !== new URL(request.url).host) return json({ error: 'Please use the page itself.' }, 403);
   const body = await request.text(); if (body.length > MAX_CV * 5) return json({ error: 'That is too long for my old eyes.' }, 413);
   let raw; try { raw = JSON.parse(body); } catch { return json({ error: 'That could not be read.' }, 400); }
+  if (!raw || typeof raw !== 'object') return json({ error: 'That could not be read.' }, 400);
+  if (['hello', 'login', 'account', 'round', 'score'].includes(name)) return games(request, env, raw, name);
   if (name === 'interview') return interview(request, env, raw);
   const text = typeof raw?.text === 'string' ? raw.text.replace(/\r/g, '').trim() : '', guru = name === 'ask', career = name === 'career', max = guru ? MAX_Q : career ? MAX_CV : MAX_TEXT;
   if (text.length < (guru ? 4 : career ? 200 : 10) || (!guru && !career && !KINDS.includes(raw.kind))) return json({ error: 'Please write a little more.' }, 400);
@@ -54,6 +65,7 @@ async function api(request, env, name) {
     const wish = typeof raw.wish === 'string' ? raw.wish.trim().slice(0, 120) : '';
     const [r, w] = await Promise.all([answer(env, total, judgePrompt(text, wish), t => readJudge(t, text), 0, 5000), answer(env, total, writePrompt(text), t => readWriting(t, text), 0.3, 5000)]);
     if (!r || r.not) await env.DB.prepare('UPDATE counts SET n = n - 1 WHERE day = ? AND who = ?').bind(day, 'c' + who.slice(1)).run(); // a report that failed does not count
+    if (r && !r.not) { const p = await me(request, env), now = Date.now(); await env.DB.batch([tally(env, now, land(request), 'cv'), ...(p ? [keep(env, p, 'cv', r.score, now)] : [])]); }
     return !r ? json({ error: 'I lost my glasses while I was reading. Please try once more, or come back tomorrow.' }, 503) : r.not ? json({ error: 'This does not look like a profile or a CV. Paste your work experience, education and skills.' }, 400) : json({ ...r, ...(w || { add: [], learn: [], headline: '', about: '', fixes: [], plan: [], half: true }) });
   }
   if (!guru) { const r = await answer(env, total, workPrompt(raw.kind, text, { tone: String(raw.tone), lang: String(raw.lang) }), t => readWork(raw.kind, t, text)); return r ? json(r) : json({ error: 'I fell asleep in the meeting. Please ask me once more.' }, 503); }
@@ -71,7 +83,7 @@ export async function collect(env, now, s) {
   } catch (e) { note = String(e.message).slice(0, 120); }
   const sql = [env.DB.prepare('INSERT INTO runs (source, at, ok, fails, note) VALUES (?1, ?2, ?3, 1 - ?3, ?4) ON CONFLICT (source) DO UPDATE SET at = CASE WHEN ?3 = 1 THEN ?2 ELSE at END, ok = ?3, fails = CASE WHEN ?3 = 1 THEN 0 ELSE fails + 1 END, note = ?4 RETURNING fails').bind(s.id, now, note ? 0 : 1, note)];
   for (const i of found) sql.push(env.DB.prepare('INSERT INTO items (url, kind, source, title, about, maker, extra, score, at, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (url) DO UPDATE SET score = CASE WHEN kind = \'news\' THEN score ELSE excluded.score END, extra = excluded.extra, seen = excluded.seen').bind(i.url, i.kind, s.name, i.title, i.about, i.by || '', i.extra || '', i.score, i.at, now));
-  sql.push(env.DB.prepare('DELETE FROM items WHERE at < ? OR (kind IN (\'model\',\'project\') AND seen < ?)').bind(now - 75 * 864e5, now - 7 * 864e5), env.DB.prepare('DELETE FROM counts WHERE day < ?').bind(today(now - 3 * 864e5)));
+  sql.push(env.DB.prepare('DELETE FROM items WHERE at < ? OR (kind IN (\'model\',\'project\') AND seen < ?)').bind(now - 75 * 864e5, now - 7 * 864e5), env.DB.prepare('DELETE FROM counts WHERE day < ?').bind(today(now - 3 * 864e5)), env.DB.prepare('DELETE FROM world WHERE day < ?').bind(dayOf(now) - 400));
   const done = await env.DB.batch(sql);
   /* a push alert when a source has been silent for about a day */
   if (done[0].results[0].fails === 12) await push(env.NTFY_TOPIC, 'Baba G: a news source is broken', `${s.name} did not answer 12 times (${note}). The site still works.`);
@@ -100,7 +112,8 @@ export default {
     const url = new URL(request.url), p = url.pathname;
     if (/(^|\.)aibabag\.com$/.test(url.hostname) && (url.hostname !== 'aibabag.com' || url.protocol === 'http:')) { url.hostname = 'aibabag.com'; url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     if (p === '/google801e48021e7a582a.html') return new Response('google-site-verification: google801e48021e7a582a.html', { headers: { 'content-type': 'text/html' } }); // proof for Google Search Console; keep it
-    if (['/api/ask', '/api/work', '/api/career', '/api/interview'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (['/api/ask', '/api/work', '/api/career', '/api/interview', '/api/hello', '/api/login', '/api/account', '/api/round', '/api/score'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (p === '/api/world' && request.method === 'GET') return new Response(JSON.stringify(await world(env)), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
     if (p === '/api/prices' && request.method === 'GET') { const r = await env.DB.prepare('SELECT at, data FROM prices').first().catch(() => null); return new Response(JSON.stringify(r ? { when: ago(r.at, Date.now()), models: JSON.parse(r.data) } : { models: [] }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }); }
     if (p.startsWith('/api/')) return json({ error: 'Nothing here.' }, 404);
     const now = Date.now();

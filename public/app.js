@@ -1,11 +1,12 @@
 /* One page, one guru. Each choice puts another form into his beard; nothing else moves. */
 import { post } from './modes/shared.js';
 const $ = id => document.getElementById(id), guru = $('guru'), panel = $('panel'), out = $('out'), speech = $('speech'), hero = $('ask'), picks = [...document.querySelectorAll('[data-mode]')], HOME = document.body.dataset.start;
-const HELLO = { ask: 'What do you want to do, my child?', email: 'Show me the text. I will make it better.', bill: 'Show me what you pay, my child.', test: 'Ten questions. No cheating, I see everything.', interview: 'Sit down. Which job do you want?', cv: 'Show me your work, my child.', game: 'Paste or stop? You have three cups of tea.' };
+const HELLO = { ask: 'What do you want to do, my child?', email: 'Show me the text. I will make it better.', bill: 'Show me what you pay, my child.', interview: 'Sit down. Which job do you want?', cv: 'Show me your work, my child.', game: 'Which game? I hate losing.', me: 'Who is there?' };
 let turn = 0, mode = '', stopWait = () => {};
 const reduce = matchMedia('(prefers-reduced-motion:reduce)'), top = (e = guru) => { const r = (innerWidth < 900 ? speech : e).getBoundingClientRect(), y = scrollY + r.top - (innerWidth < 900 ? Math.min(170, innerHeight * .2) : 12); scrollTo({ top: Math.max(0, y), behavior: reduce.matches || Math.abs(y - scrollY) > innerHeight ? 'instant' : 'smooth' }); };
 function start(m, o = {}) {
-  if (!HELLO[m]) m = 'ask'; stopWait(); const my = ++turn; mode = m; panel.replaceChildren(document.getElementById('t-' + m).content.cloneNode(true)); panel.hidden = false; out.hidden = true; out.replaceChildren(); hero.classList.remove('on'); picks.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  delete guru.dataset.stage; delete guru.dataset.glow; if (m === 'interview') guru.dataset.stage = 'interview';
+  if (!HELLO[m]) m = 'ask'; stopWait(); const my = ++turn; mode = m; panel.replaceChildren(document.getElementById('t-' + m).content.cloneNode(true)); document.dispatchEvent(new Event('panel')); panel.hidden = false; out.hidden = true; out.replaceChildren(); hero.classList.remove('on'); picks.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
   const api = {
     panel, out, get: s => panel.querySelector(s), alive: () => my === turn,
     say(t, f) { if (my !== turn) return; speech.textContent = t; if (f) guru.dataset.face = f; }, face(f) { if (my === turn) guru.dataset.face = f; },

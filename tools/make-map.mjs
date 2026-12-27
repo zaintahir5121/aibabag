@@ -1,0 +1,12 @@
+/* Makes public/modes/map-data.js and public/modes/world-cards.js from free map data. Run it only when the data changes.
+   Land: Natural Earth (public domain) through world-atlas. Countries: world-countries by Mohammed Le Doze (ODbL). */
+import fs from 'node:fs'; const S = process.argv[2], t = JSON.parse(fs.readFileSync(S + '/world-atlas/package/land-110m.json')), all = JSON.parse(fs.readFileSync(S + '/world-countries/package/countries.json'));
+const { scale: k, translate: o } = t.transform, arcs = t.arcs.map(a => { let x = 0, y = 0; return a.map(([dx, dy]) => { x += dx; y += dy; return [x * k[0] + o[0], y * k[1] + o[1]]; }); });
+const ring = r => r.flatMap((i, n) => { const a = i < 0 ? [...arcs[~i]].reverse() : arcs[i]; return n ? a.slice(1) : a; }), polys = t.objects.land.geometries.flatMap(g => (g.type === 'Polygon' ? [g.arcs] : g.arcs).map(p => p.map(ring)));
+const inside = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [a, b] = r[i], [d, e] = r[j]; if (b > y !== e > y && x < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; }, land = (x, y) => polys.some(p => inside(x, y, p[0]) && !p.slice(1).some(h => inside(x, y, h)));
+const N = 15000, dots = []; for (let i = 0; i < N; i++) { const y = 1 - 2 * (i + .5) / N, lat = Math.asin(y) * 180 / Math.PI, lng = ((i * 137.50776405) % 360) - 180; if (lat > -58 && land(lng, lat)) dots.push(i); }
+const bits = new Uint8Array(Math.ceil(N / 8)); dots.forEach(i => { bits[i >> 3] |= 1 << (i & 7); });
+fs.writeFileSync('public/modes/map-data.js', `/* Land: Natural Earth. Country positions: world-countries (ODbL). Made by tools/make-map.mjs */\nexport const N = ${N}, LAND = '${Buffer.from(bits).toString('base64')}';\nexport const PLACES = ${JSON.stringify(Object.fromEntries(all.map(c => [c.cca2, c.latlng.map(Math.round)])))};\n`);
+const PICK = 'AR AU AT BD BE BR CA CL CN CO CZ DK EG FI FR DE GR HU IN ID IE IT JP JO KE KW MY MX MA NP NL NZ NG NO OM PK PE PH PL PT QA RO SA SG ZA KR ES SE CH TH TN TR UA AE GB US VN'.split(' ');
+const rows = PICK.map(c => all.find(x => x.cca2 === c)).filter(c => c.capital.length === 1).map(c => { const cur = Object.entries(c.currencies); return [c.name.common, c.capital[0], cur.length === 1 ? cur[0][0] : '', c.region]; });
+fs.writeFileSync('public/modes/world-cards.js', `/* Capitals and currencies from world-countries (ODbL). Made by tools/make-map.mjs */\nexport const ROWS = ${JSON.stringify(rows)};\n`); console.log(dots.length, 'dots', rows.length, 'countries', rows.filter(r => !r[2]).map(r => r[0]));
