@@ -1,0 +1,2 @@
+import { mount } from '/play/arena.js'; const q = new URLSearchParams(location.search), n = +q.get('f') || 0, A = window.A = mount(document.getElementById('h')); const L = ['coffee-2-0', 'wall-1-3', 'sheet-0-4', 'staple-3-2', 'dj-4-4', 'chef-0-5', 'coffee-1-1'];
+if (n) A.floor(n, L[n]); else A.title(['coffee-2-0', 'wall-1-1', 'dj-4-4']); A.snap(); document.getElementById('t').textContent = q.get('t') || ''; for (let i = 0; i < 6; i++) A.frame(.05); document.title = 'ready';

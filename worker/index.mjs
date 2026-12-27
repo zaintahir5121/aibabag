@@ -2,11 +2,12 @@ import { head, pick, PRICES, readPrices, SOURCES } from './feeds.mjs';
 import { CARE, guruPrompt, inCrisis, inVoice, MAX_Q, newsAnswer, plainGuru, wantsNews, readGuru, readSimple, simplePrompt } from './guru.mjs';
 import { judgePrompt, MAX_CV, readJudge, readWriting, writePrompt } from './career.mjs';
 import { questionPrompt, readQuestions, readReport, readSetup, readTalk, reportPrompt } from './interview.mjs';
-import { account, dayOf, endRound, keep, land, login, me, startRound, tally, world } from './play.mjs';
+import { account, dayOf, endRound, keep, land, login, me, mine, startRound, tally, world } from './play.mjs';
+import { isCode, makeCode, Room } from './room.mjs';
 import { KINDS, MAX_TEXT, readWork, workPrompt } from './work.mjs';
 import { answerText } from './text.mjs';
 import { push } from './notify.mjs';
-import { ago, feedXml, homeNews, latestPage, mix, sinceText } from './view.mjs';
+import { ago, feedXml, latestPage, mix, sinceText } from './view.mjs';
 
 const BIG = '@cf/openai/gpt-oss-120b', SMALL = '@cf/google/gemma-4-26b-a4b-it';
 const PER_PERSON = 30, CAREER_PER_PERSON = 5, TALKS_PER_PERSON = 8, BIG_PER_DAY = 40, ALL_PER_DAY = 200, SIMPLE_PER_DAY = 40;
@@ -38,7 +39,8 @@ async function interview(request, env, raw) {
 /** The game room. A visitor counts once a day for the globe; the code for that is scrambled and deleted after three days. */
 async function games(request, env, raw, name) {
   const now = Date.now(), day = today(now), who = (await person(request, env, day)).slice(1);
-  if (name === 'hello') { const p = await me(request, env); if (await count(env, day, 'v' + who) === 1) await tally(env, now, land(request), 'visit').run(); return json({ me: p && { name: p.name, country: p.country, team: p.team, streak: p.streak }, client: env.GOOGLE_CLIENT_ID || '', country: land(request) }); }
+  if (name === 'hello') { const p = await me(request, env); if (await count(env, day, 'v' + who) === 1) await tally(env, now, land(request), 'visit').run(); return json({ me: mine(p), client: env.GOOGLE_CLIENT_ID || '', country: land(request) }); }
+  if (name === 'room') return json({ code: makeCode() });
   if (await count(env, day, 'g' + who) > 600) return json({ error: 'Enough for today. Your eyes are red.' }, 429);
   return name === 'login' ? login(request, env, raw, json) : name === 'account' ? account(request, env, raw, json) : name === 'round' ? startRound(env, raw, json) : endRound(request, env, raw, json);
 }
@@ -49,7 +51,7 @@ async function api(request, env, name) {
   const body = await request.text(); if (body.length > MAX_CV * 5) return json({ error: 'That is too long for my old eyes.' }, 413);
   let raw; try { raw = JSON.parse(body); } catch { return json({ error: 'That could not be read.' }, 400); }
   if (!raw || typeof raw !== 'object') return json({ error: 'That could not be read.' }, 400);
-  if (['hello', 'login', 'account', 'round', 'score'].includes(name)) return games(request, env, raw, name);
+  if (['hello', 'login', 'account', 'round', 'score', 'room'].includes(name)) return games(request, env, raw, name);
   if (name === 'interview') return interview(request, env, raw);
   const text = typeof raw?.text === 'string' ? raw.text.replace(/\r/g, '').trim() : '', guru = name === 'ask', career = name === 'career', max = guru ? MAX_Q : career ? MAX_CV : MAX_TEXT;
   if (text.length < (guru ? 4 : career ? 200 : 10) || (!guru && !career && !KINDS.includes(raw.kind))) return json({ error: 'Please write a little more.' }, 400);
@@ -105,27 +107,36 @@ async function prices(env, now) {
   } catch (e) { return { source: PRICES.id, found: 0, note: String(e.message).slice(0, 120) }; }
 }
 const items = (env, where, order, n) => env.DB.prepare(`SELECT * FROM items WHERE ${where} ORDER BY ${order} LIMIT ${n}`).all().then(r => r.results);
-const HOME = [["kind = 'news' AND score >= 4", 'at DESC', 40], ["kind = 'talk'", 'at DESC', 6]];
 
+export { Room };
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), p = url.pathname;
     if (/(^|\.)aibabag\.com$/.test(url.hostname) && (url.hostname !== 'aibabag.com' || url.protocol === 'http:')) { url.hostname = 'aibabag.com'; url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     if (p === '/google801e48021e7a582a.html') return new Response('google-site-verification: google801e48021e7a582a.html', { headers: { 'content-type': 'text/html' } }); // proof for Google Search Console; keep it
-    if (['/api/ask', '/api/work', '/api/career', '/api/interview', '/api/hello', '/api/login', '/api/account', '/api/round', '/api/score'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (['/api/ask', '/api/work', '/api/career', '/api/interview', '/api/hello', '/api/login', '/api/account', '/api/round', '/api/score', '/api/room'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    /* the live room: the browser asks for a code, then everybody with the link opens the same room */
+    const live = p.match(/^\/api\/room\/([A-Z2-9]{6})$/);
+    if (live && isCode(live[1])) {
+      if (request.headers.get('upgrade') !== 'websocket') return json({ error: 'Please use the page itself.' }, 426); let host = ''; try { host = new URL(request.headers.get('origin')).host; } catch { /* no origin */ } if (host !== url.host) return json({ error: 'Please use the page itself.' }, 403);
+      const day = today(Date.now()); if (await count(env, day, 'r' + (await person(request, env, day)).slice(1)) > 400) return json({ error: 'Enough for today.' }, 429);
+      const who = await me(request, env), h = new Headers(request.headers); h.delete('cookie'); h.delete('x-player'); if (who) h.set('x-player', JSON.stringify({ id: who.id, name: who.name })); h.set('x-country', who?.country || land(request)); return env.ROOM.get(env.ROOM.idFromName(live[1])).fetch(new Request(request, { headers: h }));
+    }
     if (p === '/api/world' && request.method === 'GET') return new Response(JSON.stringify(await world(env)), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' } });
     if (p === '/api/prices' && request.method === 'GET') { const r = await env.DB.prepare('SELECT at, data FROM prices').first().catch(() => null); return new Response(JSON.stringify(r ? { when: ago(r.at, Date.now()), models: JSON.parse(r.data) } : { models: [] }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600' } }); }
     if (p.startsWith('/api/')) return json({ error: 'Nothing here.' }, 404);
     const now = Date.now();
     if (p === '/feed.xml') return new Response(feedXml(await items(env, "kind IN ('news','talk')", 'at DESC', 40)), { headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=900' } });
+    /* the invite link: the game page with its own words for chats and LinkedIn */
+    const join = p.match(/^\/join\/([A-Za-z2-9]{6})\/?$/);
+    if (join && isCode(join[1].toUpperCase())) { const g = await env.ASSETS.fetch(new Request(new URL('/', url), { headers: request.headers })), h = new Headers(g.headers); h.delete('etag'); h.set('cache-control', 'no-store'); h.set('x-robots-tag', 'noindex'); const T = 'Your colleague needs help against an office monster', D = 'Open the link, choose a hero and fight together. 3 minutes, no account.', set = (a, v) => ({ element(e) { e.setAttribute(a, v); } }); return new HTMLRewriter().on('title', { element(e) { e.setInnerContent(T); } }).on('meta[property="og:title"]', set('content', T)).on('meta[property="og:description"]', set('content', D)).on('meta[name=description]', set('content', D)).on('meta[property="og:url"]', set('content', url.origin + '/join/' + join[1].toUpperCase())).on('link[rel=canonical]', { element(e) { e.remove(); } }).transform(new Response(g.body, { status: 200, headers: h })); }
     const page = await env.ASSETS.fetch(request);
-    if ((p !== '/' && p !== '/latest/') || page.status !== 200 || request.method !== 'GET') return page;
-    /* the two pages that change by themselves; if the database is down, the page still works without news */
+    if (p !== '/latest/' || page.status !== 200 || request.method !== 'GET') return page;
+    /* the page that changes by itself; if the database is down, the page still works without news */
     const put = (id, f) => [id, { element(e) { e.setInnerContent(f, { html: true }); } }], w = new HTMLRewriter(); let parts = [];
     try {
       const last = await env.DB.prepare('SELECT MAX(at) AS t FROM runs WHERE ok = 1').first('t');
-      if (p === '/') { const [n, t] = await Promise.all(HOME.map(q => items(env, ...q))); parts = [put('#fresh', homeNews(n, t, now))]; }
-      else { const [n, t, m, g, r] = await Promise.all([items(env, "kind = 'news'", 'at DESC', 60), items(env, "kind = 'talk'", 'at DESC', 15), items(env, "kind = 'model'", 'score DESC', 12), items(env, "kind = 'project'", 'score DESC', 12), items(env, "kind = 'paper'", 'at DESC', 8)]); parts = [put('#list', latestPage(n, t, m, g, r, now))]; }
+      { const [n, t, m, g, r] = await Promise.all([items(env, "kind = 'news'", 'at DESC', 60), items(env, "kind = 'talk'", 'at DESC', 15), items(env, "kind = 'model'", 'score DESC', 12), items(env, "kind = 'project'", 'score DESC', 12), items(env, "kind = 'paper'", 'at DESC', 8)]); parts = [put('#list', latestPage(n, t, m, g, r, now))]; }
       if (last) parts.push(put('#updated', sinceText(last, now)));
     } catch (e) { console.log('no news', e.message); }
     for (const [sel, h] of parts) w.on(sel, h);

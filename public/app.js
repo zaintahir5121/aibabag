@@ -1,7 +1,7 @@
 /* One page, one guru. Each choice puts another form into his beard; nothing else moves. */
 import { post } from './modes/shared.js';
 const $ = id => document.getElementById(id), guru = $('guru'), panel = $('panel'), out = $('out'), speech = $('speech'), hero = $('ask'), picks = [...document.querySelectorAll('[data-mode]')], HOME = document.body.dataset.start;
-const HELLO = { ask: 'What do you want to do, my child?', email: 'Show me the text. I will make it better.', bill: 'Show me what you pay, my child.', interview: 'Sit down. Which job do you want?', cv: 'Show me your work, my child.', game: 'Which game? I hate losing.', me: 'Who is there?' };
+const HELLO = { ask: 'What do you want to do, my child?', email: 'Show me the text. I will make it better.', bill: 'Show me what you pay, my child.', interview: 'Sit down. Which job do you want?', cv: 'Show me your work, my child.' };
 let turn = 0, mode = '', stopWait = () => {};
 const reduce = matchMedia('(prefers-reduced-motion:reduce)'), top = (e = guru) => { const r = (innerWidth < 900 ? speech : e).getBoundingClientRect(), y = scrollY + r.top - (innerWidth < 900 ? Math.min(170, innerHeight * .2) : 12); scrollTo({ top: Math.max(0, y), behavior: reduce.matches || Math.abs(y - scrollY) > innerHeight ? 'instant' : 'smooth' }); };
 function start(m, o = {}) {

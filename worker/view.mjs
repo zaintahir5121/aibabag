@@ -7,11 +7,6 @@ const num = n => Number(n).toLocaleString('en');
 const row = (i, now) => `<li><h3>${a(i.url, esc(i.title))}</h3>${i.simple ? `<p>${esc(i.simple)}</p>` : ''}<p class="from">${esc(i.source)}, ${ago(i.at, now)}</p></li>`;
 /** At most n from each source, so that one company does not fill the page. */
 export function mix(list, n, total) { const c = {}; return list.filter(i => (c[i.source] = (c[i.source] || 0) + 1) <= n).slice(0, total); }
-export function homeNews(news, talk, now) {
-  const all = mix([...news, ...talk].sort((x, y) => y.at - x.at), 2, 7); if (!all.length) return '<p class="empty">Baba G is reading the newspaper. Come back in a few minutes.</p>';
-  const fresh = all.filter(i => i.simple && now - i.at < 8 * 864e5), first = fresh.sort((x, y) => y.score - x.score || y.at - x.at)[0] || all[0];
-  return `<article class="top"><h3>${a(first.url, esc(first.title))}</h3>${first.simple ? `<p class="big">${esc(first.simple)}</p>` : ''}<p class="from">${esc(first.source)}, ${ago(first.at, now)}</p></article><ul class="news">${all.filter(i => i !== first).map(i => row(i, now)).join('')}</ul>`;
-}
 const model = i => `<li><h3>${a(i.url, esc(i.title))}</h3><p>${esc(i.about)}. By ${esc(i.maker)}.</p><p class="from">${num(i.score)} likes, ${num(i.extra)} downloads</p></li>`;
 const project = i => `<li><h3>${a(i.url, esc(i.title))}</h3><p>${esc(i.about)}</p><p class="from">${num(i.score)} stars, ${i.extra === 'no clear licence' ? 'no clear licence' : `licence ${esc(i.extra)}`}</p></li>`;
 export function latestPage(n, t, m, g, r, now) {

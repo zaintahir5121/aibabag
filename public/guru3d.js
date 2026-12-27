@@ -2,7 +2,7 @@
 import * as T from './vendor/three.module.min.js';
 const C = { skin: 0xb8733f, dark: 0x9c5a30, white: 0xffffff, ink: 0x16181d, robe: 0x7f1136, sun: 0xffc93c, red: 0xd8292f, pink: 0xf04e8c, blue: 0x1c3fa8, sky: 0x37b6e6, lime: 0x8fd032, leaf: 0x3f9d2f };
 const FLOOR = -2.15, V = (x, y, z = 0) => new T.Vector3(x, y, z);
-const clay = (color, rough = .62, o = {}) => new T.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...o });
+export const clay = (color, rough = .62, o = {}) => new T.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...o });
 /** Near the bottom the colour becomes exactly the page's colour, so that the figure and the text box are one. */
 function melt(mat, css, from = .1, to = 1.15) {
   const c = new T.Color(css); c.convertLinearToSRGB(); mat.onBeforeCompile = s => { s.uniforms.uFlat = { value: c };
@@ -10,20 +10,21 @@ function melt(mat, css, from = .1, to = 1.15) {
     s.fragmentShader = s.fragmentShader.replace('void main() {', 'varying float vY;\nuniform vec3 uFlat;\nvoid main() {').replace('#include <dithering_fragment>', `#include <dithering_fragment>\ngl_FragColor.rgb = mix(uFlat, gl_FragColor.rgb, smoothstep(${(FLOOR + from).toFixed(3)}, ${(FLOOR + to).toFixed(3)}, vY));`); }; return mat;
 }
 /** A soft tube that can be thick in the middle and thin at the end. */
-function strand(points, radius, seg = 28, round = 12, flat = 1) {
+export function strand(points, radius, seg = 28, round = 12, flat = 1) {
   const curve = new T.CatmullRomCurve3(points), f = curve.computeFrenetFrames(seg), pos = [], idx = [];
   for (let i = 0; i <= seg; i++) { const t = i / seg, p = curve.getPointAt(t), r = Math.max(.001, radius(t)); for (let j = 0; j <= round; j++) { const a = j / round * Math.PI * 2, n = f.normals[i], b = f.binormals[i], c = Math.cos(a) * r, s = Math.sin(a) * r; pos.push(p.x + n.x * c + b.x * s, p.y + n.y * c + b.y * s, p.z + (n.z * c + b.z * s) * flat); } }
   for (let i = 0; i < seg; i++) for (let j = 0; j < round; j++) { const a = i * (round + 1) + j, b = a + round + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
-const ball = (m, r, x, y, z, sx = 1, sy = 1, sz = 1, n = 32) => { const o = mesh(new T.SphereGeometry(r, n, Math.round(n * .7)), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
+export const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
+/* small balls need fewer corners */
+export const ball = (m, r, x, y, z, sx = 1, sy = 1, sz = 1, n = r < .13 ? 12 : r < .3 ? 18 : r < .6 ? 24 : 32) => { const o = mesh(new T.SphereGeometry(r, n, Math.round(n * .7)), m, x, y, z); o.scale.set(sx, sy, sz); return o; };
 const mid = (a, b = 1) => t => a * Math.pow(Math.sin(Math.PI * Math.min(1, .08 + t * .92)), b);
 
-function flower() {
+export function flower() {
   const g = new T.Group(), petal = (a, b, w) => { const s = new T.Shape(); s.moveTo(0, a); s.bezierCurveTo(w, a + (b - a) * .35, w * .9, b - .06, 0, b); s.bezierCurveTo(-w * .9, b - .06, -w, a + (b - a) * .35, 0, a); return s; }, m = {}, mat = c => m[c] ??= clay(c, .5);
-  const ring = (n, a, b, w, colors, depth, z, off = 0) => { const r = new T.Group(), geo = new T.ExtrudeGeometry(petal(a, b, w), { depth, bevelEnabled: true, bevelSize: .025, bevelThickness: .04, bevelSegments: 3, curveSegments: 10 }), q = new T.Quaternion(), M = new T.Matrix4(); colors.forEach((c, k) => { const N = n / colors.length, i = new T.InstancedMesh(geo, mat(c), N); for (let j = 0; j < N; j++) { q.setFromAxisAngle(V(0, 0, 1), -(j * colors.length + k + off) * Math.PI * 2 / n); i.setMatrixAt(j, M.makeRotationFromQuaternion(q).setPosition(0, 0, z)); } r.add(i); }); return r; };
-  const dots = (n, rad, r, colors, z) => { const o = new T.Group(); colors.forEach((c, k) => { const N = n / colors.length, i = new T.InstancedMesh(new T.SphereGeometry(r, 14, 10), mat(c), N), M = new T.Matrix4(); for (let j = 0; j < N; j++) { const a = (j * colors.length + k) * Math.PI * 2 / n; i.setMatrixAt(j, M.makeTranslation(Math.sin(a) * rad, Math.cos(a) * rad, z)); } o.add(i); }); return o; };
+  const ring = (n, a, b, w, colors, depth, z, off = 0) => { const r = new T.Group(), geo = new T.ExtrudeGeometry(petal(a, b, w), { depth, bevelEnabled: true, bevelSize: .025, bevelThickness: .04, bevelSegments: 1, curveSegments: 7 }), q = new T.Quaternion(), M = new T.Matrix4(); colors.forEach((c, k) => { const N = n / colors.length, i = new T.InstancedMesh(geo, mat(c), N); for (let j = 0; j < N; j++) { q.setFromAxisAngle(V(0, 0, 1), -(j * colors.length + k + off) * Math.PI * 2 / n); i.setMatrixAt(j, M.makeRotationFromQuaternion(q).setPosition(0, 0, z)); } r.add(i); }); return r; };
+  const dots = (n, rad, r, colors, z) => { const o = new T.Group(); colors.forEach((c, k) => { const N = n / colors.length, i = new T.InstancedMesh(new T.SphereGeometry(r, 9, 6), mat(c), N), M = new T.Matrix4(); for (let j = 0; j < N; j++) { const a = (j * colors.length + k) * Math.PI * 2 / n; i.setMatrixAt(j, M.makeTranslation(Math.sin(a) * rad, Math.cos(a) * rad, z)); } o.add(i); }); return o; };
   const disc = (r, c, z, d = .14) => { const o = mesh(new T.CylinderGeometry(r, r, d, 72), mat(c), 0, 0, z); o.rotation.x = Math.PI / 2; return o; };
   const out = new T.Group(); out.add(ring(20, 2.75, 4.42, .5, [C.pink, C.red], .12, -.1), ring(20, 3.05, 4.1, .27, [C.white, C.sun], .1, .06), ring(20, 3.24, 3.84, .12, [C.blue, C.red], .08, .2));
   const inn = new T.Group(); inn.add(disc(3.28, C.blue, .06), dots(40, 3.1, .085, [C.white, C.sun], .16), ring(20, 2.32, 2.95, .29, [C.sky], .1, .1, .5), ring(20, 2.45, 2.83, .15, [C.white], .08, .22, .5));
@@ -37,7 +38,7 @@ export function parrot() {
   head.add(ball(lime, .42, 0, 0, 0), eye, mesh(strand([V(.3, .12, .08), V(.62, .1, .08), V(.68, -.2, .08), V(.56, -.34, .08)], t => .19 * (1 - t * .86), 16, 12), clay(C.red, .3)), ball(clay(0xa51c22, .4), .11, .4, -.15, .08, 1.1, .8, 1, 16), mesh(strand([V(-.04, .36, 0), V(.04, .58, 0), V(.2, .62, 0)], t => .07 * (1 - t * .8), 10, 8), lime));
   const collar = mesh(new T.TorusGeometry(.33, .065, 10, 36), clay(C.pink, .45), .11, .42, .03); collar.rotation.set(1.35, .16, 0); const foot = clay(C.sun, .5); g.add(tail, body, wing, collar, head, mesh(new T.CapsuleGeometry(.04, .16, 4, 8), foot, -.04, -.68, .16), mesh(new T.CapsuleGeometry(.04, .16, 4, 8), foot, .14, -.66, .16)); return { g, head, wing, eye, tail };
 }
-function man() {
+export function man() {
   const g = new T.Group(), head = new T.Group(), skin = clay(C.skin, .58), dark = clay(C.dark, .6), hair = clay(0xf6f7f9, .85), black = new T.MeshPhysicalMaterial({ color: C.ink, roughness: .25, clearcoat: 1, clearcoatRoughness: .15 });
   /* shoulders */
   const s = new T.Shape(); s.moveTo(-4, FLOOR - .3); s.lineTo(-4, -1.57); s.bezierCurveTo(-4, -.95, -3.04, -.53, -1.6, -.41); s.lineTo(1.6, -.41); s.bezierCurveTo(3.04, -.53, 4, -.95, 4, -1.57); s.lineTo(4, FLOOR - .3); s.closePath();
@@ -97,7 +98,7 @@ export function mount(host) {
     const hop = Math.max(0, Math.sin(t * 1.1) - .93) * 3; P.g.position.y = .12 + hop * .5; P.wing.rotation.z = -.12 - (hop + (think ? .25 : 0)) * Math.abs(Math.sin(t * 17)) * 2.4; P.head.rotation.set(0, Math.sin(t * .7) * .5 - .15, Math.sin(t * 1.9) * .07); P.eye.scale.y = Math.sin(t * .9) > .985 ? .12 : 1; P.tail.rotation.z = Math.sin(t * 1.4) * .05;
     r.render(scene, cam);
   }
-  const tick = n => { raf = 0; if (!seen || document.hidden) return; const d = Math.min(.05, (n - last) / 1000 || .016); last = n; draw(d); raf = requestAnimationFrame(tick); }, wake = () => { if (!raf && seen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } };
+  const tick = n => { raf = 0; if (!seen || document.hidden) return; const d = Math.max(0, Math.min(.05, (n - last) / 1000 || .016)); last = n; draw(d); raf = requestAnimationFrame(tick); }, wake = () => { if (!raf && seen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } };
   r.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); host.classList.remove('is3d'); seen = false; }, { once: true });
   host.prepend(box); size(); new ResizeObserver(size).observe(box); new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; wake(); }, { rootMargin: '80px' }).observe(box); document.addEventListener('visibilitychange', wake); requestAnimationFrame(() => host.classList.add('is3d')); wake();
   return { info: () => r.info.render, draw };

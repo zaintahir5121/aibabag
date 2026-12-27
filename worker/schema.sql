@@ -6,12 +6,12 @@ CREATE TABLE IF NOT EXISTS prices (id INTEGER PRIMARY KEY CHECK (id = 1), at INT
 -- Only counters. Questions and answers are never stored.
 CREATE TABLE IF NOT EXISTS counts (day TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, who));
 -- Players. No email, no real name, no picture: only a scrambled number from Google, a name from our own word list and a country code.
-CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, country TEXT NOT NULL DEFAULT '', team TEXT, streak INTEGER NOT NULL DEFAULT 0, last_day INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, seen INTEGER NOT NULL);
-CREATE INDEX IF NOT EXISTS players_team ON players (team);
+CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, country TEXT NOT NULL DEFAULT '', look TEXT NOT NULL DEFAULT '', floors TEXT NOT NULL DEFAULT '000000', streak INTEGER NOT NULL DEFAULT 0, last_day INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, seen INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, player TEXT NOT NULL, ends INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS best (week INTEGER NOT NULL, game TEXT NOT NULL, player TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (week, game, player));
 CREATE INDEX IF NOT EXISTS best_top ON best (week, game, score);
-CREATE TABLE IF NOT EXISTS teams (code TEXT PRIMARY KEY, name TEXT NOT NULL, created INTEGER NOT NULL);
+-- Teams that played together: an invented team name and the sum, no members.
+CREATE TABLE IF NOT EXISTS crews (week INTEGER NOT NULL, name TEXT NOT NULL, size INTEGER NOT NULL, floor INTEGER NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (week, name));
 CREATE TABLE IF NOT EXISTS progress (player TEXT NOT NULL, kind TEXT NOT NULL, score INTEGER NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS progress_player ON progress (player, at);
 -- Used rounds, so that one round counts once.
