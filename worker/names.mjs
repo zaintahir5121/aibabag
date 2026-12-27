@@ -1,0 +1,9 @@
+/* A name that players write themselves. Others see it, so it is checked: letters, spaces and hyphens only, no links, no numbers, no bad words. */
+const BAD = 'fuck fuk fck shit shyt bitch cunt dick cock pussy penis vagina porn sex rape rapist nazi hitler nigg niger faggot fagot whore slut bastard asshole arsehole wank twat jizz cum boob dildo milf kkk isis terror suicid pedo paedo molest puki pantat babi pukimak kontol memek ngentot jancok anjing bodoh lancau butoh chutiya chutia bhenchod behenchod madarchod maderchod harami randi gandu lund kutta puta puto mierda joder pendejo cabron verga polla coño scheisse scheiße fotze hurensohn arschloch schlampe merde putain connard salope enculer caralho foda buceta viado porra cazzo stronzo puttana blyat suka kurwa admin moderator babag'.split(' ');
+const WHOLE = new Set(['ass', 'cum', 'sex', 'isis', 'kkk', 'lund', 'suka', 'randi', 'puta', 'puto', 'babi', 'cock', 'dick', 'niger', 'foda', 'verga', 'polla', 'anal', 'anus', 'hoe', 'kys', 'babi', 'official', 'support', 'staff']);
+const flat = s => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+/** Returns the clean name, or null. */
+export function cleanName(v) {
+  if (typeof v !== 'string') return null; const n = v.normalize('NFC').replace(/[\u2010-\u2015]/g, '-').replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim(); if (n.length < 2 || n.length > 18 || !/^[\p{L}\p{M}][\p{L}\p{M}' -]*$/u.test(n) || /(.)\1{3}/u.test(n) || /[' -]{2}/.test(n)) return null;
+  const f = flat(n), words = f.split(/[^\p{L}]+/u), tight = f.replace(/[^\p{L}]/gu, ''), short = tight.replace(/(.)\1+/gu, '$1'); if (words.some(w => WHOLE.has(w)) || WHOLE.has(tight)) return null; for (const b of BAD) { if (WHOLE.has(b)) continue; const x = flat(b); if (tight.includes(x) || short.includes(x.replace(/(.)\1+/gu, '$1'))) return null; } return n;
+}

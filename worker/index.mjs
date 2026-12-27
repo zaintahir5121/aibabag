@@ -2,7 +2,7 @@ import { head, pick, PRICES, readPrices, SOURCES } from './feeds.mjs';
 import { CARE, guruPrompt, inCrisis, inVoice, MAX_Q, newsAnswer, plainGuru, wantsNews, readGuru, readSimple, simplePrompt } from './guru.mjs';
 import { judgePrompt, MAX_CV, readJudge, readWriting, writePrompt } from './career.mjs';
 import { questionPrompt, readQuestions, readReport, readSetup, readTalk, reportPrompt } from './interview.mjs';
-import { account, dayOf, endRound, keep, land, login, me, mine, startRound, tally, world } from './play.mjs';
+import { account, dayOf, endRound, keep, land, login, me, mine, nameCheck, startRound, tally, world } from './play.mjs';
 import { isCode, makeCode, Room } from './room.mjs';
 import { KINDS, MAX_TEXT, readWork, workPrompt } from './work.mjs';
 import { answerText } from './text.mjs';
@@ -42,7 +42,7 @@ async function games(request, env, raw, name) {
   if (name === 'hello') { const p = await me(request, env); if (await count(env, day, 'v' + who) === 1) await tally(env, now, land(request), 'visit').run(); return json({ me: mine(p), client: env.GOOGLE_CLIENT_ID || '', country: land(request) }); }
   if (name === 'room') return json({ code: makeCode() });
   if (await count(env, day, 'g' + who) > 600) return json({ error: 'Enough for today. Your eyes are red.' }, 429);
-  return name === 'login' ? login(request, env, raw, json) : name === 'account' ? account(request, env, raw, json) : name === 'round' ? startRound(env, raw, json) : endRound(request, env, raw, json);
+  return name === 'login' ? login(request, env, raw, json) : name === 'account' ? account(request, env, raw, json) : name === 'name' ? nameCheck(raw, json) : name === 'round' ? startRound(env, raw, json) : endRound(request, env, raw, json);
 }
 async function api(request, env, name) {
   if (request.method !== 'POST') return json({ error: 'Please use the page itself.' }, 405);
@@ -51,7 +51,7 @@ async function api(request, env, name) {
   const body = await request.text(); if (body.length > MAX_CV * 5) return json({ error: 'That is too long for my old eyes.' }, 413);
   let raw; try { raw = JSON.parse(body); } catch { return json({ error: 'That could not be read.' }, 400); }
   if (!raw || typeof raw !== 'object') return json({ error: 'That could not be read.' }, 400);
-  if (['hello', 'login', 'account', 'round', 'score', 'room'].includes(name)) return games(request, env, raw, name);
+  if (['hello', 'login', 'account', 'round', 'score', 'room', 'name'].includes(name)) return games(request, env, raw, name);
   if (name === 'interview') return interview(request, env, raw);
   const text = typeof raw?.text === 'string' ? raw.text.replace(/\r/g, '').trim() : '', guru = name === 'ask', career = name === 'career', max = guru ? MAX_Q : career ? MAX_CV : MAX_TEXT;
   if (text.length < (guru ? 4 : career ? 200 : 10) || (!guru && !career && !KINDS.includes(raw.kind))) return json({ error: 'Please write a little more.' }, 400);
@@ -114,7 +114,7 @@ export default {
     const url = new URL(request.url), p = url.pathname;
     if (/(^|\.)aibabag\.com$/.test(url.hostname) && (url.hostname !== 'aibabag.com' || url.protocol === 'http:')) { url.hostname = 'aibabag.com'; url.protocol = 'https:'; return Response.redirect(url.href, 301); }
     if (p === '/google801e48021e7a582a.html') return new Response('google-site-verification: google801e48021e7a582a.html', { headers: { 'content-type': 'text/html' } }); // proof for Google Search Console; keep it
-    if (['/api/ask', '/api/work', '/api/career', '/api/interview', '/api/hello', '/api/login', '/api/account', '/api/round', '/api/score', '/api/room'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
+    if (['/api/ask', '/api/work', '/api/career', '/api/interview', '/api/hello', '/api/login', '/api/account', '/api/round', '/api/score', '/api/room', '/api/name'].includes(p)) { try { return await api(request, env, p.slice(5)); } catch (e) { console.log(e.stack); return json({ error: 'I dropped my glasses. Please try again.' }, 500); } }
     /* the live room: the browser asks for a code, then everybody with the link opens the same room */
     const live = p.match(/^\/api\/room\/([A-Z2-9]{6})$/);
     if (live && isCode(live[1])) {
