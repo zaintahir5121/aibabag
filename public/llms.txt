@@ -1,0 +1,37 @@
+# AI Baba G
+
+> Free browser games for office teams, free AI help at work, and short guides in simple English. No account needed.
+
+## Games
+- [The Office Tower](https://aibabag.com/): a 3D quiz fight for 1 to 8 players
+- [Baba G City](https://aibabag.com/city/): a 3D open city game with eight missions
+- [Meeting Monster](https://aibabag.com/floor/1/): Office language
+- [Phish Shark](https://aibabag.com/floor/2/): False emails and tricks
+- [Leaky Octopus](https://aibabag.com/floor/3/): What you may paste into AI
+- [Robot Know-All](https://aibabag.com/floor/4/): Working well with AI
+- [Jetlag Dragon](https://aibabag.com/floor/5/): The world of business
+- [The Deadline](https://aibabag.com/floor/6/): Everything together
+
+## Free helpers
+- [Mock interview](https://aibabag.com/interview/)
+- [CV and LinkedIn check](https://aibabag.com/career/)
+- [Email and notes helper](https://aibabag.com/office/)
+- [AI subscription cost checker](https://aibabag.com/bill/)
+- [Directory of AI tools](https://aibabag.com/directory/)
+
+## Guides
+- [Which AI should I use first?](https://aibabag.com/advice/choose-your-first-ai/): ChatGPT, Claude, Gemini or Copilot: which AI to use first, with a simple table, a two-week test and the moment when paying makes sense.
+- [How to ask AI, so that it answers well](https://aibabag.com/advice/how-to-ask-ai/): How to ask ChatGPT, Claude or Gemini so that the answer is useful. A simple pattern, bad and good examples from the office, and a prompt to copy.
+- [What you must never paste into AI](https://aibabag.com/advice/keep-work-data-safe/): What you must never paste into ChatGPT or another AI at work, what is fine, how to clean a text in one minute, and what to do if it already happened.
+- [How to catch AI when it is wrong](https://aibabag.com/advice/check-ai-answers/): Five quick tests that show if an AI answer is wrong: sources, numbers, dates and a second chat. With prompts to copy and a list of risky topics.
+- [Everybody writes code with AI. How do you do it well?](https://aibabag.com/advice/code-with-ai/): Six rules for coding with AI: small steps, tests first, Git before each change, no secrets, and a limit for the bill. With a prompt to copy.
+- [Stop paying for five AI tools](https://aibabag.com/advice/stop-paying-for-ai/): Which AI subscriptions to keep and which to cancel. Four simple rules, a ten-minute check and a free calculator for what you pay in a year.
+- [How to start with AI in a small company](https://aibabag.com/advice/ai-at-work/): How a small company starts with AI in 30 days: which job to choose first, what to measure, a week-by-week plan and the mistakes that cost money.
+- [Free online team games for work, with no download and no sign-up](https://aibabag.com/advice/free-team-games-for-work/): Free browser games for teams of 2 to 8 at work, with no download and no account. How to choose one, how to run a 10-minute session and what to say after it.
+- [Five-minute icebreakers for remote teams that are not embarrassing](https://aibabag.com/advice/five-minute-icebreakers-for-remote-teams/): 12 five-minute icebreakers for remote and hybrid meetings. No download and no preparation, with exact words to say and tips for shy people and big groups.
+- [How to spot a phishing email at work](https://aibabag.com/advice/spot-a-phishing-email-at-work/): Eight signs of a phishing email with short examples, what to do if you clicked, and a free browser game to train employees. No account needed.
+- [A one-page AI policy for a small company](https://aibabag.com/advice/ai-policy-template-small-company/): A free one-page AI policy template for small companies. Copy it, fill in the brackets and send it today. No email address needed. With notes for each rule.
+- [How to reply to an angry email at work](https://aibabag.com/advice/reply-to-an-angry-email/): A calm method for angry emails at work, with five replies to copy: to a customer, a boss, a colleague, a group and an unfair one. And when to call instead.
+- [How to say no politely at work](https://aibabag.com/advice/say-no-politely-at-work/): Seven short emails that say no at work: to your boss, a colleague, a customer, a meeting and extra work. Friendly, clear, and without a long excuse.
+- [How to turn messy meeting notes into tasks with AI](https://aibabag.com/advice/meeting-notes-to-action-items/): Copy this prompt to turn messy meeting notes into a table of tasks with owner and deadline. It marks the gaps and does not invent names. With a full example.
+- [How to practise a job interview with AI](https://aibabag.com/advice/practise-job-interview-with-ai/): Practise a job interview with AI for free: the steps, a prompt to copy, the answer pattern that works, and what an AI cannot judge. No account needed.
