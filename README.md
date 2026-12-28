@@ -8,6 +8,7 @@ Free 3D games for the office. Up to 8 colleagues fight funny monsters through on
 
 ## Games
 - **Office Tower**: a live team fight with questions, six monsters, six heroes
+- **Baba G City**: an open 3D city with eight missions in one story (`public/city/`)
 - **Monster Brawl**, **Coffee Run**, **Paper Toss**, **Chair Race**, **Inbox Rush** and **Flower Memory**: quick games for one person
 
 The site also has a guru to ask, an AI tools directory, AI news, a mock interview and a CV check.

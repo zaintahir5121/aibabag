@@ -9,6 +9,8 @@ export const LIST = [
   { id: 'inbox', name: 'Inbox Rush', line: 'Real email or trap? Into the tray, or into the shredder.', how: 'Left: shredder. Right: tray', learn: 'Seeing false emails' },
   { id: 'flower', name: 'Flower Memory', line: 'Baba G’s flower shows you colours. Can your head keep them?', how: 'Watch, then repeat', learn: 'Concentration' },
 ];
+/* The big one has its own page. */
+export const CITY = { id: 'city', name: 'Baba G City', line: 'An open 3D city with eight missions. Win back the seven letters of the guru who knows everything, and use his powers.', learn: 'False emails, safe data, good questions for an AI', href: '/city/' };
 export const SMALL = ['brawl', 'run', 'toss', 'race', 'inbox', 'flower'], TOP = 600;
 /* Chair Race */
 const LINES = ['Never paste a password into a chat.', 'Read the email twice before you send it.', 'A short meeting is a gift to everybody.', 'Ask one clear question at a time.', 'Check the number before you share it.', 'The best tool is the one you use.', 'Take the names out before you ask AI.', 'If it sounds too good, call the sender.', 'Write it down, then go home on time.', 'A good example beats ten long rules.', 'Say thank you before you say please.', 'Drink water, stand up, look out the window.', 'Save your work before you try something new.', 'A quick answer is not always a good answer.', 'Nobody reads a report without a summary.', 'Turn the camera on and the phone off.', 'Open the source and find the sentence.', 'Your boss does not need gift cards.', 'Small steps finish big projects.', 'Tell the team before you change the plan.'];
